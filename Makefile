@@ -13,6 +13,9 @@ TAGARG = $(if $(TAGS),-tags $(TAGS),)
 
 DOCKER_IMAGE ?= sliver-gui-builder
 DOCKER_OUT   ?= $(CURDIR)/dist
+DOCKER_UID   ?= $(shell id -u)
+DOCKER_GID   ?= $(shell id -g)
+DOCKER_USER  ?= $(DOCKER_UID):$(DOCKER_GID)
 
 .PHONY: build dev test lint vet icons clean docker-image docker-build
 
@@ -48,10 +51,11 @@ docker-image:
 docker-build: docker-image
 	@mkdir -p "$(DOCKER_OUT)"
 	docker run --rm \
+		--user "$(DOCKER_USER)" \
 		-v "$(CURDIR):/src" \
 		-v "$(DOCKER_OUT):/build" \
-		-v sliver-gui-go-cache:/tmp/go-build-cache \
-		-v sliver-gui-mod-cache:/tmp/go-module-cache \
+		-v sliver-gui-go-cache-$(DOCKER_UID):/tmp/go-build-cache \
+		-v sliver-gui-mod-cache-$(DOCKER_UID):/tmp/go-module-cache \
 		$(DOCKER_IMAGE)
 	@echo "Built: $(DOCKER_OUT)/sliver-gui"
 
