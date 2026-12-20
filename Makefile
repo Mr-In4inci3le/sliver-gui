@@ -11,7 +11,13 @@ LDFLAGS    = -X main.Version=$(VERSION) -X main.GitCommit=$(COMMIT) -X main.Buil
 TAGS ?= webkit2_41
 TAGARG = $(if $(TAGS),-tags $(TAGS),)
 
-.PHONY: build dev test lint vet icons clean
+DOCKER_IMAGE ?= sliver-gui-builder
+DOCKER_OUT   ?= $(CURDIR)/dist
+DOCKER_UID   ?= $(shell id -u)
+DOCKER_GID   ?= $(shell id -g)
+DOCKER_USER  ?= $(DOCKER_UID):$(DOCKER_GID)
+
+.PHONY: build dev test lint vet icons clean docker-image docker-build
 
 ## build: compile the GUI with version metadata baked in
 build: icons
@@ -36,6 +42,22 @@ vet:
 ## lint: run golangci-lint (must be installed)
 lint:
 	golangci-lint run --build-tags "$(TAGS)"
+
+## docker-image: build the Debian Bookworm builder image
+docker-image:
+	docker build -t $(DOCKER_IMAGE) .
+
+## docker-build: compile sliver-gui inside Docker, output to dist/sliver-gui
+docker-build: docker-image
+	@mkdir -p "$(DOCKER_OUT)"
+	docker run --rm \
+		--user "$(DOCKER_USER)" \
+		-v "$(CURDIR):/src" \
+		-v "$(DOCKER_OUT):/build" \
+		-v sliver-gui-go-cache-$(DOCKER_UID):/tmp/go-build-cache \
+		-v sliver-gui-mod-cache-$(DOCKER_UID):/tmp/go-module-cache \
+		$(DOCKER_IMAGE)
+	@echo "Built: $(DOCKER_OUT)/sliver-gui"
 
 ## clean: remove build output
 clean:
