@@ -48,6 +48,7 @@ docker-image:
 docker-build: docker-image
 	@mkdir -p "$(DOCKER_OUT)"
 	docker run --rm \
+		-v "$(CURDIR):/src" \
 		-v "$(DOCKER_OUT):/build" \
 		-v sliver-gui-go-cache:/tmp/go-build-cache \
 		-v sliver-gui-mod-cache:/tmp/go-module-cache \
