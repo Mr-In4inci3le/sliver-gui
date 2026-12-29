@@ -300,6 +300,14 @@ func (a *App) RenameSession(sessionID, newName string) error {
 	return client.RenameSession(a.ctx, sessionID, newName)
 }
 
+func (a *App) RenameBeacon(beaconID, newName string) error {
+	client, err := a.requireClient()
+	if err != nil {
+		return err
+	}
+	return client.RenameBeacon(a.ctx, beaconID, newName)
+}
+
 func (a *App) KillSession(sessionID string) error {
 	client, err := a.requireClient()
 	if err != nil {

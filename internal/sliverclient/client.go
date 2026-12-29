@@ -190,3 +190,11 @@ func (c *Client) RenameSession(ctx context.Context, sessionID string, newName st
 	})
 	return err
 }
+
+func (c *Client) RenameBeacon(ctx context.Context, beaconID string, newName string) error {
+	_, err := c.RPC.Rename(ctx, &clientpb.RenameReq{
+		BeaconID: beaconID,
+		Name:     newName,
+	})
+	return err
+}

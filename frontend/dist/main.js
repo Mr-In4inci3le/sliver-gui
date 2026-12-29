@@ -705,10 +705,14 @@ document.getElementById('ctx-integrity').addEventListener('click', async () => {
   if (!document.getElementById('graph-view').classList.contains('hidden')) renderGraph();
 });
 document.getElementById('ctx-rename').addEventListener('click', async () => {
-  if (!activeCtxAgent || activeCtxAgent.kind !== 'session') return;
+  if (!activeCtxAgent || (activeCtxAgent.kind !== 'session' && activeCtxAgent.kind !== 'beacon')) return;
   const n = await uiPrompt('New name:', activeCtxAgent.obj.name || ''); if (!n) return;
-  await App().RenameSession(activeCtxAgent.obj.id, n)
-    .then(() => toast('ok', 'Session renamed'))
+  const isBeacon = activeCtxAgent.kind === 'beacon';
+  const op = isBeacon
+    ? App().RenameBeacon(activeCtxAgent.obj.id, n)
+    : App().RenameSession(activeCtxAgent.obj.id, n);
+  await op
+    .then(() => toast('ok', isBeacon ? 'Beacon renamed' : 'Session renamed'))
     .catch(e => toast('err', 'Rename failed: ' + e));
   refreshAgents();
 });
@@ -2309,7 +2313,7 @@ const SERVER_HELP = `Server console — runs teamserver commands (NOT on a targe
   wg-unique-ip             allocate a unique WireGuard peer IP
   creds [add|rm|update <id> <plain>|sniff <hash>|get <id>]   credential store
   restart-jobs <id...>     restart listener jobs
-  rename <id> <name>       rename a session
+  rename <id> <name>       rename a session or beacon
   kill-session <id>        kill a session
   kill-beacon <id>         remove a beacon
   mtls [port]              start an mTLS listener (default 8443)
@@ -2399,7 +2403,7 @@ async function runServerCmd(raw) {
       case 'wg': case 'wireguard': { await App().StartWGListener({port:parseInt(args[0])||53,nPort:parseInt(args[1])||8888,keyPort:parseInt(args[2])||1337}); return appendServer(`[+] WireGuard listener started`, 'out'); }
       case 'kill-session': case 'rm-session': { if (!args[0]) return appendServer('usage: kill-session <id-prefix>', 'err'); const s = allSessions.find(x => x.id.startsWith(args[0])); if (!s) return appendServer('no matching session', 'err'); await App().KillSession(s.id); return appendServer(`[+] killed session ${s.hostname}`, 'out'); }
       case 'kill-beacon': case 'rm-beacon': { if (!args[0]) return appendServer('usage: kill-beacon <id-prefix>', 'err'); const b = allBeacons.find(x => x.id.startsWith(args[0])); if (!b) return appendServer('no matching beacon', 'err'); await App().KillBeacon(b.id); return appendServer(`[+] removed beacon ${b.hostname}`, 'out'); }
-      case 'rename': { if (args.length < 2) return appendServer('usage: rename <session-id-prefix> <new-name>', 'err'); const s = allSessions.find(x => x.id.startsWith(args[0])); if (!s) return appendServer('no matching session', 'err'); await App().RenameSession(s.id, args.slice(1).join(' ')); refreshAgents(); return appendServer('[+] renamed', 'out'); }
+      case 'rename': { if (args.length < 2) return appendServer('usage: rename <id-prefix> <new-name>', 'err'); const nm = args.slice(1).join(' '); const s = allSessions.find(x => x.id.startsWith(args[0])); if (s) { await App().RenameSession(s.id, nm); refreshAgents(); return appendServer(`[+] session ${s.hostname} renamed`, 'out'); } const b = allBeacons.find(x => x.id.startsWith(args[0])); if (b) { await App().RenameBeacon(b.id, nm); refreshAgents(); return appendServer(`[+] beacon ${b.hostname} renamed`, 'out'); } return appendServer('no matching session or beacon', 'err'); }
       case 'c2profiles': { const p = await App().ListC2Profiles(); if (!p.length) return appendServer('no HTTP C2 profiles', 'info'); return appendServer(p.map(x => x.name).join('\n'), 'out'); }
       case 'certificates': case 'certs': {
         const c = await App().ListCertificates(); if (!c.length) return appendServer('no certificates', 'info');
